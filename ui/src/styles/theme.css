@@ -1,0 +1,152 @@
+@import "./controls.css";
+@source "../";
+
+:root {
+  /* Core brand & palette tokens (dynamically overridable at runtime) */
+  --navy: #19284b;
+  --navy-2: #304674;
+  --gold: #476cf1;
+  --gold-2: #3456ca;
+  --bg: #eaf0f9;
+  --card: #eff4fc;
+  --line: #d6dfed;
+  --muted: #556785;
+
+  /* Semantic UI tokens mapped from core palette */
+  --ui-primary: var(--navy);
+  --ui-primary-hover: var(--navy-2);
+  --ui-primary-foreground: #ffffff;
+  --ui-primary-gradient: linear-gradient(160deg, var(--navy), var(--navy-2));
+
+  --ui-secondary: var(--gold);
+  --ui-secondary-hover: var(--gold-2);
+  --ui-secondary-foreground: #ffffff;
+
+  --ui-bg: var(--bg);
+  --ui-card: var(--card);
+  --ui-surface-subtle: #e2e9f5;
+  --ui-line: var(--line);
+  --ui-text: #152341;
+  --ui-muted: var(--muted);
+  --ui-ring: var(--gold);
+  --ui-chart-alt: #926cec;
+
+  /* Semantic status colors (also dynamically overridable) */
+  --ui-success: #059669;
+  --ui-success-bg: #ecfdf5;
+  --ui-success-border: #a7f3d0;
+  --ui-success-text: #065f46;
+
+  --ui-warning: #d97706;
+  --ui-warning-bg: #fffbeb;
+  --ui-warning-border: #fde68a;
+  --ui-warning-text: #92400e;
+
+  --ui-danger: #dc2626;
+  --ui-danger-bg: #fef2f2;
+  --ui-danger-border: #fecaca;
+  --ui-danger-text: #991b1b;
+
+  --ui-info: #3456ca;
+  --ui-info-bg: #eff6ff;
+  --ui-info-border: #bfdbfe;
+  --ui-info-text: #1e40af;
+
+  /* Radii & shadows */
+  --ui-radius-sm: 0.375rem;
+  --ui-radius-md: 0.5rem;
+  --ui-radius-lg: 0.75rem;
+  --ui-radius-xl: 1rem;
+  --ui-shadow-sm: 0 1px 2px 0 rgb(15 37 64 / 0.05);
+  --ui-shadow-md: 0 4px 12px -2px rgb(15 37 64 / 0.08), 0 2px 4px -2px rgb(15 37 64 / 0.04);
+  --ui-shadow-lg: 0 16px 32px -8px rgb(15 37 64 / 0.16), 0 4px 12px -4px rgb(15 37 64 / 0.08);
+}
+
+@theme inline {
+  --color-ui-primary: var(--ui-primary);
+  --color-ui-primary-hover: var(--ui-primary-hover);
+  --color-ui-primary-foreground: var(--ui-primary-foreground);
+
+  --color-ui-secondary: var(--ui-secondary);
+  --color-ui-secondary-hover: var(--ui-secondary-hover);
+  --color-ui-secondary-foreground: var(--ui-secondary-foreground);
+
+  --color-ui-bg: var(--ui-bg);
+  --color-ui-card: var(--ui-card);
+  --color-ui-surface-subtle: var(--ui-surface-subtle);
+  --color-ui-line: var(--ui-line);
+  --color-ui-text: var(--ui-text);
+  --color-ui-muted: var(--ui-muted);
+  --color-ui-ring: var(--ui-ring);
+
+  --color-ui-success: var(--ui-success);
+  --color-ui-success-bg: var(--ui-success-bg);
+  --color-ui-success-border: var(--ui-success-border);
+  --color-ui-success-text: var(--ui-success-text);
+
+  --color-ui-warning: var(--ui-warning);
+  --color-ui-warning-bg: var(--ui-warning-bg);
+  --color-ui-warning-border: var(--ui-warning-border);
+  --color-ui-warning-text: var(--ui-warning-text);
+
+  --color-ui-danger: var(--ui-danger);
+  --color-ui-danger-bg: var(--ui-danger-bg);
+  --color-ui-danger-border: var(--ui-danger-border);
+  --color-ui-danger-text: var(--ui-danger-text);
+
+  --color-ui-info: var(--ui-info);
+  --color-ui-info-bg: var(--ui-info-bg);
+  --color-ui-info-border: var(--ui-info-border);
+  --color-ui-info-text: var(--ui-info-text);
+}
+
+.bg-ui-primary-gradient {
+  background: var(--ui-primary-gradient);
+}
+
+@keyframes ui-toast-shrink {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ui-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes ui-slide-in-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes ui-slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
