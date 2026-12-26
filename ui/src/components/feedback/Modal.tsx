@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  useEffect,
   useId,
   useRef,
   type MouseEvent,
@@ -52,27 +51,7 @@ export function Modal({
   const titleId = useId();
   const descriptionId = useId();
 
-  useFocusTrap(panelRef, open);
-
-  useEffect(() => {
-    if (!open) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && closeOnEscape) {
-        event.stopPropagation();
-        onClose();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [open, closeOnEscape, onClose]);
+  useFocusTrap(panelRef, open, { onClose, closeOnEscape });
 
   if (!open || typeof document === 'undefined') return null;
 

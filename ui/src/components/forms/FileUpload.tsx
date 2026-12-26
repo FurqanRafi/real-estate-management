@@ -3,15 +3,15 @@
 import {
   forwardRef,
   useCallback,
-  useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
   type ChangeEvent,
   type DragEvent,
   type KeyboardEvent,
 } from 'react';
+import { safeUrl } from '../../utils/safeUrl';
+import { useObjectUrl } from '../../hooks/useObjectUrl';
 import { cn } from '../../utils/cn';
 import { formatFileSize } from '../../utils/formatters';
 import { Badge } from '../data-display/Badge';
@@ -97,17 +97,8 @@ function matchesAccept(file: File, accept?: string): boolean {
 function FileThumbnail({ item }: { item: UploadedFileItem }) {
   const isImage = isImageFile(item);
 
-  const objectUrl = useMemo(() => {
-    if (!isImage || item.url || !item.file) return null;
-    return URL.createObjectURL(item.file);
-  }, [isImage, item.url, item.file]);
-
-  useEffect(() => {
-    if (!objectUrl) return;
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [objectUrl]);
-
-  const previewSrc = item.url ?? objectUrl;
+  const objectUrl = useObjectUrl(isImage && !item.url ? item.file : undefined);
+  const previewSrc = safeUrl(item.url, 'file') ?? objectUrl;
 
   if (isImage && previewSrc) {
     return (
@@ -158,6 +149,7 @@ export function FileList({
       )}
     >
       {files.map((item) => {
+        const href = safeUrl(item.url, 'file');
         const status = item.status ?? 'uploaded';
         const progress = Math.max(0, Math.min(100, item.progress ?? (status === 'uploaded' ? 100 : 0)));
 
@@ -183,9 +175,9 @@ export function FileList({
                   >
                     {item.name}
                   </button>
-                ) : item.url ? (
+                ) : href ? (
                   <a
-                    href={item.url}
+                    href={href}
                     target="_blank"
                     rel="noreferrer"
                     className="truncate text-sm font-medium text-ui-text hover:text-ui-primary hover:underline"
@@ -257,9 +249,9 @@ export function FileList({
                 </button>
               )}
 
-              {item.url && status === 'uploaded' && (
+              {href && status === 'uploaded' && (
                 <a
-                  href={item.url}
+                  href={href}
                   download={item.name}
                   title="Download file"
                   aria-label={`Download ${item.name}`}

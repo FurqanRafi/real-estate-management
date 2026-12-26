@@ -109,6 +109,7 @@ export function LocationPicker({
   const [show, setShow] = useState(false);
   const [draft, setDraft] = useState<Partial<Record<keyof Coordinates, string>>>({});
   function commit(next: Coordinates) {
+    if (disabled) return;
     setLocal(next);
     setDraft({});
     onChange?.(next);

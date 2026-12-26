@@ -143,10 +143,13 @@ export const DateTimePicker = forwardRef<HTMLButtonElement, DateTimePickerProps>
     useEffect(() => {
       if (!isOpen) return;
       const onKey = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') close();
+        if (e.key === 'Escape' && !e.defaultPrevented) {
+          e.preventDefault();
+          close();
+        }
       };
-      document.addEventListener('keydown', onKey);
-      return () => document.removeEventListener('keydown', onKey);
+      document.addEventListener('keydown', onKey, true);
+      return () => document.removeEventListener('keydown', onKey, true);
     }, [isOpen, close]);
 
     const days = useMemo(

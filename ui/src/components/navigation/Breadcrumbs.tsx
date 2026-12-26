@@ -1,6 +1,7 @@
 'use client';
 
 import { forwardRef, useState, type HTMLAttributes, type ReactNode } from 'react';
+import { safeUrl } from '../../utils/safeUrl';
 import { cn } from '../../utils/cn';
 import { ChevronRightIcon, HomeIcon } from '../icons/Icons';
 
@@ -91,6 +92,7 @@ export const Breadcrumbs = forwardRef<HTMLElement, BreadcrumbsProps>(
               entry.icon ??
               (idx === 0 && showHomeIcon ? <HomeIcon className="h-3.5 w-3.5" /> : null);
 
+            const href = safeUrl(entry.href);
             const content = (
               <span className="inline-flex items-center gap-1.5">
                 {icon && <span className="inline-flex shrink-0">{icon}</span>}
@@ -115,9 +117,9 @@ export const Breadcrumbs = forwardRef<HTMLElement, BreadcrumbsProps>(
                   >
                     {content}
                   </span>
-                ) : entry.href ? (
+                ) : href ? (
                   <a
-                    href={entry.href}
+                    href={href}
                     onClick={entry.onClick}
                     className={cn(
                       'text-ui-muted transition-colors hover:text-ui-primary hover:underline',

@@ -47,18 +47,15 @@ export function DealPipelineBoard({
 }: DealPipelineBoardProps) {
   const [items, setItems] = useState<RealEstateDealItem[]>(() => [...initialDeals]);
 
-  const advanceDeal = (dealId: string) => {
-    setItems((prev) =>
-      prev.map((d) => {
-        if (d.id !== dealId) return d;
-        const idx = STAGES.findIndex((s) => s.id === d.stage);
-        if (idx < 0 || idx >= STAGES.length - 1) return d;
-        const nextStage = STAGES[idx + 1].id;
-        const nextProb = nextStage === 'closed' ? 100 : Math.min(95, d.probability + 20);
-        onStageChange?.(dealId, nextStage);
-        return { ...d, stage: nextStage, probability: nextProb, updatedAgo: 'Just now' };
-      }),
-    );
+  const advanceDeal = (deal: RealEstateDealItem) => {
+    const idx = STAGES.findIndex((stage) => stage.id === deal.stage);
+    if (idx < 0 || idx >= STAGES.length - 1) return;
+    const nextStage = STAGES[idx + 1].id;
+    const probability = nextStage === 'closed' ? 100 : Math.min(95, deal.probability + 20);
+    setItems((prev) => prev.map((item) =>
+      item.id === deal.id ? { ...item, stage: nextStage, probability, updatedAgo: 'Just now' } : item,
+    ));
+    onStageChange?.(deal.id, nextStage);
   };
 
   const totalPipelineVolume = useMemo(
@@ -150,7 +147,7 @@ export function DealPipelineBoard({
                         {!isFinal ? (
                           <button
                             type="button"
-                            onClick={() => advanceDeal(deal.id)}
+                            onClick={() => advanceDeal(deal)}
                             title={`Move to ${STAGES[stageIdx + 1].label}`}
                             className="inline-flex items-center gap-1 rounded-md border border-ui-line bg-ui-surface-subtle px-2 py-0.5 text-[10px] font-semibold text-ui-text transition-colors hover:border-ui-primary hover:bg-ui-primary hover:text-ui-primary-foreground cursor-pointer"
                           >

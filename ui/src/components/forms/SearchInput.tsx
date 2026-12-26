@@ -11,7 +11,6 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { cn } from '../../utils/cn';
-import { useDebounce } from '../../hooks/useDebounce';
 import { Spinner } from '../feedback/Spinner';
 import { CloseIcon, SearchIcon } from '../icons/Icons';
 
@@ -68,6 +67,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
       disabled = false,
       className,
       containerClassName,
+      onKeyDown,
       ...props
     },
     forwardedRef,
@@ -75,11 +75,14 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
     const [internalValue, setInternalValue] = useState(defaultValue);
     const [internalScope, setInternalScope] = useState(scopes?.[0]?.value ?? '');
     const inputRef = useRef<HTMLInputElement | null>(null);
-    const isFirstMount = useRef(true);
 
     const currentValue = controlledValue !== undefined ? controlledValue : internalValue;
     const currentScope = controlledScope !== undefined ? controlledScope : internalScope;
-    const debouncedValue = useDebounce(currentValue, debounceMs);
+    const lastSearch = useRef({ value: currentValue, scope: currentScope });
+    const search = useCallback((value: string) => {
+      lastSearch.current = { value, scope: currentScope };
+      onSearch?.(value, currentScope || undefined);
+    }, [currentScope, onSearch]);
 
     const setRefs = useCallback(
       (node: HTMLInputElement | null) => {
@@ -91,16 +94,20 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
     );
 
     useEffect(() => {
-      if (isFirstMount.current) {
-        isFirstMount.current = false;
-        return;
-      }
-      onSearch?.(debouncedValue, currentScope || undefined);
-    }, [debouncedValue, currentScope, onSearch]);
+      if (disabled || !onSearch) return;
+      const previous = lastSearch.current;
+      if (previous.value === currentValue && previous.scope === currentScope) return;
+      const timeout = window.setTimeout(() => {
+        if (lastSearch.current === previous) search(currentValue);
+      }, previous.scope !== currentScope ? 0 : debounceMs);
+      return () => window.clearTimeout(timeout);
+    }, [currentValue, currentScope, debounceMs, disabled, onSearch, search]);
 
     useEffect(() => {
-      if (!enableSlashShortcut) return;
+      if (!enableSlashShortcut || disabled) return;
       const onGlobalKey = (event: globalThis.KeyboardEvent) => {
+        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+        if (document.querySelector('[aria-modal="true"]') && !inputRef.current?.closest('[aria-modal="true"]')) return;
         const target = event.target as HTMLElement | null;
         const isEditable =
           target &&
@@ -114,7 +121,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
       };
       document.addEventListener('keydown', onGlobalKey);
       return () => document.removeEventListener('keydown', onGlobalKey);
-    }, [enableSlashShortcut]);
+    }, [enableSlashShortcut, disabled]);
 
     const updateValue = (next: string) => {
       if (controlledValue === undefined) {
@@ -128,13 +135,15 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
     };
 
     const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+      onKeyDown?.(event);
+      if (event.defaultPrevented || event.nativeEvent.isComposing) return;
       if (event.key === 'Enter') {
-        onSearch?.(currentValue, currentScope || undefined);
+        search(currentValue);
       } else if (event.key === 'Escape' && currentValue) {
+        event.preventDefault();
         updateValue('');
-        onSearch?.('', currentScope || undefined);
+        search('');
       }
-      props.onKeyDown?.(event);
     };
 
     return (
@@ -195,7 +204,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
               aria-label="Clear search"
               onClick={() => {
                 updateValue('');
-                onSearch?.('', currentScope || undefined);
+                search('');
                 inputRef.current?.focus();
               }}
               className="rounded p-0.5 text-ui-muted transition-colors hover:bg-ui-surface-subtle hover:text-ui-text cursor-pointer"

@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
+import { safeUrl } from '../../utils/safeUrl';
+import { useObjectUrl } from '../../hooks/useObjectUrl';
 import { cn } from '../../utils/cn';
 import { formatFileSize } from '../../utils/formatters';
 import { Badge } from '../data-display/Badge';
@@ -41,20 +43,12 @@ export function FilePreview({
 }: FilePreviewProps) {
   const [zoom, setZoom] = useState(100);
 
-  const objectUrl = useMemo(() => {
-    if (url || !file) return null;
-    return URL.createObjectURL(file);
-  }, [url, file]);
-
-  useEffect(() => {
-    if (!objectUrl) return;
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [objectUrl]);
-
-  const resolvedUrl = url ?? objectUrl ?? undefined;
+  const objectUrl = useObjectUrl(url ? undefined : file);
   const resolvedType = mimeType ?? file?.type;
   const resolvedSize = size ?? file?.size;
   const kind = detectKind(name, resolvedType);
+  const resolvedUrl = safeUrl(url, kind === 'pdf' ? 'pdf' : 'file') ?? objectUrl;
+  const canEmbedPdf = kind === 'pdf' && (!objectUrl || file?.type === 'application/pdf');
 
   return (
     <div className={cn('overflow-hidden ui-raised min-w-0 rounded-2xl', className)}>
@@ -116,7 +110,7 @@ export function FilePreview({
             style={{ transform: `scale(${zoom / 100})` }}
             className="max-h-full max-w-full rounded-lg object-contain shadow-sm transition-transform duration-150"
           />
-        ) : kind === 'pdf' && resolvedUrl ? (
+        ) : canEmbedPdf && resolvedUrl ? (
           <iframe
             src={resolvedUrl}
             title={name}

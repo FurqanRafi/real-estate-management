@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { safeUrl } from '../../utils/safeUrl';
 import { cn } from '../../utils/cn';
 import { DownloadIcon, FileTextIcon } from '../icons/Icons';
 
@@ -26,7 +27,8 @@ export function PDFViewer({
   const [page, setPage] = useState(initialPage);
   const [zoom, setZoom] = useState(100);
 
-  const iframeSrc = `${src}#page=${page}&zoom=${zoom}&toolbar=0`;
+  const href = safeUrl(src, 'pdf');
+  const iframeSrc = href ? `${href.split('#')[0]}#page=${page}&zoom=${zoom}&toolbar=0` : undefined;
 
   const toggleFullscreen = () => {
     const el = containerRef.current;
@@ -95,7 +97,7 @@ export function PDFViewer({
             </button>
 
             <a
-              href={src}
+              href={href}
               target="_blank"
               rel="noreferrer"
               className="rounded-lg bg-white/10 px-2.5 py-1 font-medium hover:bg-white/20"
@@ -104,7 +106,7 @@ export function PDFViewer({
             </a>
 
             <a
-              href={src}
+              href={href}
               download={title}
               aria-label="Download PDF"
               className="inline-flex items-center gap-1 rounded-lg bg-ui-secondary px-2.5 py-1 font-medium text-ui-secondary-foreground hover:bg-ui-secondary-hover"

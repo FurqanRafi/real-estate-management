@@ -181,6 +181,7 @@ function MultiSelectInner<TValue extends string = string>(
       case 'Escape':
         event.preventDefault();
         closeMenu();
+        containerRef.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
         break;
     }
   };

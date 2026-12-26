@@ -8,6 +8,8 @@ import {
   useRef,
   useState,
 } from 'react';
+import DOMPurify from 'dompurify';
+import { safeUrl } from '../../utils/safeUrl';
 import { cn } from '../../utils/cn';
 
 export interface RichTextEditorProps {
@@ -60,11 +62,24 @@ const TOOLBAR_GROUPS: readonly (readonly ToolbarAction[])[] = [
   ],
 ];
 
-function stripHtml(html: string): string {
-  if (typeof document === 'undefined') return html.replace(/<[^>]*>/g, '');
-  const tmp = document.createElement('div');
-  tmp.innerHTML = html;
-  return tmp.textContent ?? '';
+function cleanHtml(html: string) {
+  const content = DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: [
+      'p', 'div', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'span', 'a',
+      'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ol', 'ul', 'li', 'pre', 'code', 'sub', 'sup',
+    ],
+    ALLOWED_ATTR: ['href', 'title'],
+    ALLOW_DATA_ATTR: false,
+    ALLOW_ARIA_ATTR: false,
+    RETURN_DOM_FRAGMENT: true,
+  });
+  const container = document.createElement('div');
+  if (!content) return container;
+  for (const link of content.querySelectorAll('a[href]')) {
+    if (!safeUrl(link.getAttribute('href') ?? '')) link.removeAttribute('href');
+  }
+  container.append(content);
+  return container;
 }
 
 export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(
@@ -94,7 +109,8 @@ export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(
     const helperId = `${editorId}-helper`;
 
     const editorRef = useRef<HTMLDivElement | null>(null);
-    const [plainText, setPlainText] = useState(() => stripHtml(controlledValue ?? defaultValue));
+    const [plainText, setPlainText] = useState('');
+    const initialized = useRef(false);
     const [isFocused, setIsFocused] = useState(false);
 
     const setRefs = useCallback(
@@ -108,19 +124,19 @@ export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(
 
     useEffect(() => {
       const el = editorRef.current;
-      if (!el) return;
-      const targetHtml = controlledValue !== undefined ? controlledValue : defaultValue;
-      if (el.innerHTML !== targetHtml && !isFocused) {
-        el.innerHTML = targetHtml;
-        setPlainText(el.textContent ?? '');
-      }
+      if (!el || isFocused || (initialized.current && controlledValue === undefined)) return;
+      const clean = cleanHtml(controlledValue ?? defaultValue);
+      initialized.current = true;
+      setPlainText(clean.textContent ?? '');
+      if (el.innerHTML !== clean.innerHTML) el.replaceChildren(...Array.from(clean.childNodes));
     }, [controlledValue, defaultValue, isFocused]);
 
     const emitChange = () => {
       const el = editorRef.current;
       if (!el) return;
-      const html = el.innerHTML;
-      const text = el.textContent ?? '';
+      const clean = cleanHtml(el.innerHTML);
+      const html = clean.innerHTML;
+      const text = clean.textContent ?? '';
       setPlainText(text);
       onChange?.(html === '<br>' ? '' : html, text);
     };
@@ -129,16 +145,14 @@ export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(
       if (disabled || readOnly) return;
       editorRef.current?.focus();
       document.execCommand(action.command, false, action.value);
-      emitChange();
     };
 
     const insertLink = () => {
       if (disabled || readOnly) return;
-      const url = window.prompt('Enter link URL (https://...)');
+      const url = safeUrl(window.prompt('Enter link URL (https://...)') ?? '');
       if (!url) return;
       editorRef.current?.focus();
       document.execCommand('createLink', false, url);
-      emitChange();
     };
 
     const wordCount = plainText.trim() ? plainText.trim().split(/\s+/).length : 0;
@@ -178,10 +192,8 @@ export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(
                       type="button"
                       disabled={disabled}
                       title={action.title}
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        runCommand(action);
-                      }}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => runCommand(action)}
                       className={cn(
                         'rounded-md px-2 py-1 text-xs font-semibold text-ui-text transition-colors hover:bg-ui-primary/10 hover:text-ui-primary disabled:opacity-40 cursor-pointer',
                         action.id === 'italic' && 'italic',
@@ -199,10 +211,8 @@ export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(
                 type="button"
                 disabled={disabled}
                 title="Insert link"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  insertLink();
-                }}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={insertLink}
                 className="rounded-md px-2 py-1 text-xs font-semibold text-ui-text transition-colors hover:bg-ui-primary/10 hover:text-ui-primary disabled:opacity-40 cursor-pointer"
               >
                 Link
@@ -231,6 +241,19 @@ export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(
               onFocus={() => setIsFocused(true)}
               onBlur={() => setIsFocused(false)}
               onInput={emitChange}
+              onPaste={(event) => {
+                if (disabled || readOnly) return;
+                event.preventDefault();
+                const html = event.clipboardData.getData('text/html');
+                if (html) document.execCommand('insertHTML', false, cleanHtml(html).innerHTML);
+                else document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                if (disabled || readOnly) return;
+                event.currentTarget.focus();
+                document.execCommand('insertText', false, event.dataTransfer.getData('text/plain'));
+              }}
               style={{ minHeight }}
               className={cn(
                 'px-4 py-3 text-sm leading-relaxed text-ui-text focus:outline-none',

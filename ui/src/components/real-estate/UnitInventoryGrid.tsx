@@ -86,10 +86,10 @@ export function UnitInventoryGrid({
     return Array.from(map.entries()).sort((a, b) => b[0] - a[0]);
   }, [units, statusFilter]);
 
-  const selectedUnit = useMemo(
-    () => units.find((u) => u.id === selectedId) ?? units[0] ?? null,
-    [units, selectedId],
-  );
+  const selectedUnit = useMemo(() => {
+    const visible = floors.flatMap(([, list]) => list);
+    return visible.find((unit) => unit.id === selectedId) ?? visible[0] ?? null;
+  }, [floors, selectedId]);
 
   return (
     <div
@@ -224,7 +224,7 @@ export function UnitInventoryGrid({
                   ${selectedUnit.price.toLocaleString()}
                 </p>
                 <p className="mt-0.5 font-mono text-xs text-ui-muted tabular-nums">
-                  ${Math.round(selectedUnit.price / selectedUnit.areaSqft).toLocaleString()} / sqft
+                  {selectedUnit.areaSqft > 0 ? `$${Math.round(selectedUnit.price / selectedUnit.areaSqft).toLocaleString()} / sqft` : '\u2014'}
                 </p>
               </div>
 

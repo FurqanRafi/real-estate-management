@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, type ChangeEvent } from 'react';
+import { exportCsv, parseRecords } from '../../utils/records';
 import { cn } from '../../utils/cn';
 import { Badge } from '../data-display/Badge';
 import { Alert } from '../feedback/Alert';
@@ -19,56 +20,6 @@ export interface ImportExportProps<TRecord extends Record<string, unknown> = Rec
   onImport?: (rows: Record<string, string>[]) => void | Promise<void>;
   onExport?: (format: 'csv' | 'json') => void;
   className?: string;
-}
-
-function escapeCsvCell(value: unknown): string {
-  const str = value === null || value === undefined ? '' : String(value);
-  if (/[",\n]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
-}
-
-function parseCsv(text: string): Record<string, string>[] {
-  const lines = text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (lines.length < 2) return [];
-
-  const splitLine = (line: string): string[] => {
-    const out: string[] = [];
-    let current = '';
-    let inQuotes = false;
-    for (let i = 0; i < line.length; i += 1) {
-      const ch = line[i];
-      if (ch === '"') {
-        if (inQuotes && line[i + 1] === '"') {
-          current += '"';
-          i += 1;
-        } else {
-          inQuotes = !inQuotes;
-        }
-      } else if (ch === ',' && !inQuotes) {
-        out.push(current.trim());
-        current = '';
-      } else {
-        current += ch;
-      }
-    }
-    out.push(current.trim());
-    return out;
-  };
-
-  const headers = splitLine(lines[0]);
-  return lines.slice(1).map((line) => {
-    const cells = splitLine(line);
-    const row: Record<string, string> = {};
-    headers.forEach((h, idx) => {
-      row[h] = cells[idx] ?? '';
-    });
-    return row;
-  });
 }
 
 function triggerDownload(content: string, filename: string, mime: string) {
@@ -91,6 +42,8 @@ export function ImportExport<TRecord extends Record<string, unknown> = Record<st
   onExport,
   className,
 }: ImportExportProps<TRecord>) {
+  const keys = columns.map((column) => column.key);
+  const readId = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [parsedRows, setParsedRows] = useState<Record<string, string>[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -105,70 +58,58 @@ export function ImportExport<TRecord extends Record<string, unknown> = Record<st
 
     const slug = entityName.toLowerCase().replace(/\s+/g, '-');
     if (format === 'json') {
-      triggerDownload(JSON.stringify(data, null, 2), `${slug}.json`, 'application/json');
+      triggerDownload(JSON.stringify(data, keys, 2), `${slug}.json`, 'application/json');
       return;
     }
 
-    const headerLine = columns.map((c) => escapeCsvCell(c.key)).join(',');
-    const bodyLines = data.map((row) =>
-      columns.map((c) => escapeCsvCell(row[c.key])).join(','),
-    );
-    triggerDownload([headerLine, ...bodyLines].join('\n'), `${slug}.csv`, 'text/csv;charset=utf-8;');
+    triggerDownload(exportCsv(keys, data), `${slug}.csv`, 'text/csv;charset=utf-8;');
   };
 
   const handleTemplateDownload = () => {
     const slug = entityName.toLowerCase().replace(/\s+/g, '-');
-    const headerLine = columns.map((c) => escapeCsvCell(c.key)).join(',');
+    const headerLine = exportCsv(keys, []);
     triggerDownload(`${headerLine}\n`, `${slug}-template.csv`, 'text/csv;charset=utf-8;');
   };
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file) return;
+    if (!file || isImporting) return;
 
+    const id = ++readId.current;
     setError(null);
+    setParsedRows([]);
     setFileName(file.name);
 
+    const format = file.name.split('.').pop()?.toLowerCase();
+    if (!/\.(csv|json)$/i.test(file.name) || (format !== 'csv' && format !== 'json')) {
+      setError('Choose a CSV or JSON file.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError('Choose a file of 10 MB or less.');
+      return;
+    }
     try {
       const text = await file.text();
-      if (file.name.toLowerCase().endsWith('.json')) {
-        const json: unknown = JSON.parse(text);
-        if (!Array.isArray(json)) {
-          setError('JSON file must contain an array of records.');
-          setParsedRows([]);
-          return;
-        }
-        const normalized = json.map((item) => {
-          const rec: Record<string, string> = {};
-          if (item && typeof item === 'object') {
-            for (const [k, v] of Object.entries(item as Record<string, unknown>)) {
-              rec[k] = v === null || v === undefined ? '' : String(v);
-            }
-          }
-          return rec;
-        });
-        setParsedRows(normalized);
-      } else {
-        const rows = parseCsv(text);
-        if (rows.length === 0) {
-          setError('No data rows found in CSV file.');
-        }
-        setParsedRows(rows);
-      }
-    } catch {
-      setError('Could not parse file. Ensure valid CSV or JSON format.');
-      setParsedRows([]);
+      if (readId.current === id) setParsedRows(parseRecords(text, format, keys));
+    } catch (err) {
+      if (readId.current !== id) return;
+      setError(err instanceof Error && !(err instanceof SyntaxError)
+        ? err.message : 'Could not parse file. Ensure valid CSV or JSON format.');
     }
   };
 
   const confirmImport = async () => {
-    if (!onImport || parsedRows.length === 0) return;
+    if (!onImport || isImporting || parsedRows.length === 0) return;
+    setError(null);
     setIsImporting(true);
     try {
       await onImport(parsedRows);
       setParsedRows([]);
       setFileName(null);
+    } catch {
+      setError('Import failed. Review the records and try again.');
     } finally {
       setIsImporting(false);
     }
@@ -209,6 +150,7 @@ export function ImportExport<TRecord extends Record<string, unknown> = Record<st
           ref={fileInputRef}
           type="file"
           accept=".csv,.json"
+          disabled={isImporting}
           onChange={(e) => void handleFileChange(e)}
           className="sr-only"
         />
@@ -232,7 +174,7 @@ export function ImportExport<TRecord extends Record<string, unknown> = Record<st
             <Button size="sm" variant="ghost" onClick={handleTemplateDownload}>
               CSV Template
             </Button>
-            <Button size="sm" variant="secondary" onClick={() => fileInputRef.current?.click()}>
+            <Button size="sm" variant="secondary" disabled={isImporting} onClick={() => fileInputRef.current?.click()}>
               Choose File
             </Button>
           </div>
@@ -250,7 +192,9 @@ export function ImportExport<TRecord extends Record<string, unknown> = Record<st
                 <Button
                   size="sm"
                   variant="ghost"
+                  disabled={isImporting}
                   onClick={() => {
+                    setError(null);
                     setParsedRows([]);
                     setFileName(null);
                   }}
